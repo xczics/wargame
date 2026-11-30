@@ -284,6 +284,7 @@ export default definePlugin({
 						...base,
 						id: `${b.id}:${v.key}`,
 						name: i18n.derive(`bonus:${b.id}:${v.key}`, text(b.each, { 0: v.label })),
+						of: { bonus: b.id, part: i18n.derive(`bonus-part:${b.id}:${v.key}`, v.label) },
 						hook: wire(v.w),
 					});
 		}

@@ -18,6 +18,7 @@ import {
 } from '../../src/plugins/opaque-research/logic';
 import type { OpaqueReport, OpaqueStatus, OpaqueTexts } from '../../src/shared/api';
 import { T0, db, player } from '../helpers';
+import { groupAim } from '../../web/plugins/opaque-research/texts';
 
 /** Places buildings in the capital at a level and gives it heroes posted at the institute (what tests need set up). */
 const setup = definePlugin({
@@ -98,6 +99,55 @@ const code = async (f: Promise<unknown>) => {
 };
 
 describe('opaque research: arithmetic', () => {
+	it('words an aim with one verb a direction, a bonus and its finer parts once, no code name (2026-11-30: "这句话通顺吗？")', () => {
+		const zh: Record<string, string> = {
+			'lower {bonus}': '降低{bonus}',
+			'raise {bonus}': '提升{bonus}',
+			'{bonus} (above all {parts})': '{bonus}（尤其是{parts}）',
+			'{bonus} ({parts})': '{bonus}（{parts}）',
+			', ': '、',
+			'; ': '，',
+			upkeep: '军队维持费',
+			t5gold: '5 级兵的货币',
+			t3food: '3 级兵的粮食',
+			stone: '石头产量',
+		};
+		const t = (k: string, vars: Record<string, string | number> = {}) =>
+			(zh[k] ?? k).replace(/\{(\w+)\}/g, (_, v: string) => String(vars[v] ?? ''));
+		const bonus = (name: string, direction: 'increase' | 'decrease', of?: { bonus: string; part: string }) => ({
+			name,
+			direction,
+			step: 1,
+			category: 'x',
+			...(of ? { of } : {}),
+		});
+		const texts = {
+			sentences: [],
+			codes: [],
+			reviewers: [],
+			attributes: {},
+			bonuses: {
+				'troop-upkeep': bonus('upkeep', 'decrease'),
+				'troop-upkeep:t5-gold': bonus('x', 'decrease', { bonus: 'troop-upkeep', part: 't5gold' }),
+				'troop-upkeep:t3-food': bonus('x', 'decrease', { bonus: 'troop-upkeep', part: 't3food' }),
+				output: bonus('stone', 'increase'),
+			},
+			groups: [
+				[
+					{ bonus: 'troop-upkeep', step: 1 },
+					{ bonus: 'troop-upkeep:t5-gold', step: 1 },
+				],
+				[
+					{ bonus: 'troop-upkeep:t5-gold', step: 1 },
+					{ bonus: 'troop-upkeep:t3-food', step: 1 },
+					{ bonus: 'output', step: 1 },
+				],
+			],
+		} as unknown as OpaqueTexts;
+		expect(groupAim(0, texts, t)).toBe('降低军队维持费（尤其是5 级兵的货币）');
+		expect(groupAim(1, texts, t)).toBe('降低军队维持费（5 级兵的货币、3 级兵的粮食），提升石头产量');
+	});
+
 	it('counts thresholds: the first, then each a ratio of the one before (8, 24, 72, 216 at 8 and 3)', () => {
 		expect([0, 7.9, 8, 23.9, 24, 71.9, 72, 216].map((v) => passed(v, [8, 3]))).toEqual([0, 0, 1, 1, 2, 2, 3, 4]);
 		expect(nextThreshold(0, [8, 3])).toBe(8);

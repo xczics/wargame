@@ -1694,7 +1694,17 @@ export interface OpaqueTexts {
 	codes: string[];
 	reviewers: string[];
 	/** Bonus id -> its name (an i18n key), whether it raises or lowers, the percent a step the GM's editor suggests, its category there. */
-	bonuses: Record<string, { name: string; direction: 'increase' | 'decrease'; step: number; category: string }>;
+	bonuses: Record<
+		string,
+		{
+			name: string;
+			direction: 'increase' | 'decrease';
+			step: number;
+			category: string;
+			/** A finer one: the bonus it is part of and which part (a text key, e.g. "tier 5 troops' currency"). */
+			of?: { bonus: string; part: string };
+		}
+	>;
 	/** What each group gives (the rule's layout, the same for everyone). */
 	groups: OpaqueGroup[];
 	/** Attribute id -> its name (an i18n key), for the sentences about the hero's best. */

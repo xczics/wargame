@@ -47,6 +47,8 @@ export interface OpaqueBonusDef {
 	step: number;
 	/** Where the GM's editor lists it (e.g. "production", "upkeep", "time", "battle"). */
 	category: string;
+	/** A finer one: the bonus it is part of and which part (a text key), for sentences that name both once. */
+	of?: { bonus: string; part: string };
 	/**
 	 * Wire it where it applies: `percent(api, playerId)` is the player's total for it (a decrease: lower by the factor
 	 * 1 / (1 + percent / 100), never to nothing; see `reduction` in src/shared/stats.ts).
@@ -537,7 +539,10 @@ export default definePlugin({
 				...(texts ?? { sentences: [], codes: [], reviewers: [] }),
 				attributes: Object.fromEntries(heroes.attributes().map((a) => [a.id, a.name])),
 				bonuses: Object.fromEntries(
-					[...bonuses.values()].map((b) => [b.id, { name: b.name, direction: b.direction, step: b.step, category: b.category }]),
+					[...bonuses.values()].map((b) => [
+						b.id,
+						{ name: b.name, direction: b.direction, step: b.step, category: b.category, ...(b.of ? { of: b.of } : {}) },
+					]),
 				),
 				groups: groups.get(rules as unknown as ReadApi).groups,
 			}),
