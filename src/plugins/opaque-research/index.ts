@@ -26,8 +26,8 @@ import {
 	seededRandom,
 	shape,
 } from '../../kernel';
-import type { OpaqueApplication, OpaqueGroup, OpaqueProject, OpaqueStatus, OpaqueTexts } from '../../shared/api';
-import { uiTexts } from '../../shared/i18n';
+import type { OpaqueApplication, OpaqueGroup, OpaqueProject, OpaqueReport, OpaqueStatus, OpaqueTexts } from '../../shared/api';
+import { keyText, uiTexts } from '../../shared/i18n';
 import type { Hero } from '../heroes';
 import { allocate, choose, DIMENSIONS, groupOf, groupSteps, offsetDraw, pointRange, sprintShare, type Tuning, wrapDim } from './logic';
 import rulesCsv from './data/rules.csv?raw';
@@ -99,7 +99,30 @@ interface ProjectRow {
 	points: number;
 	started_at: number;
 	due_at: number;
+	/** JSON of the application approved (null: approved before it was kept). */
+	application: string | null;
 }
+interface ReportRow {
+	id: string;
+	hero_id: string;
+	hero_name: string;
+	tier: number;
+	target: number;
+	grp: number;
+	promise: number;
+	rate: number;
+	offset: number;
+	points: number;
+	before: number;
+	after: number;
+	elsewhere: number;
+	exp: number;
+	started_at: number;
+	ended_at: number;
+	application: string | null;
+}
+/** Reports kept a player (the oldest go). */
+const KEEP_REPORTS = 50;
 interface HeroRow {
 	hero_id: string;
 	max_tier: number;
@@ -111,8 +134,8 @@ export default definePlugin({
 	id: 'opaque-research',
 	version: '0.1.0',
 	description: 'Opaque research: hidden values, applications by heroes, projects with uncertain outcomes, bonuses without a cap',
-	dependsOn: ['heroes', 'settlements', 'resources', 'shop', 'stats', 'timeline', 'i18n', 'ui'],
-	tables: ['opaque_research_heroes', 'opaque_research_projects', 'opaque_research_values'],
+	dependsOn: ['heroes', 'settlements', 'resources', 'shop', 'stats', 'timeline', 'i18n', 'ui', 'mail'],
+	tables: ['opaque_research_heroes', 'opaque_research_projects', 'opaque_research_reports', 'opaque_research_values'],
 	setup(ctx) {
 		ctx.services.get('i18n').addCsv(i18nCsv, ctx.pluginId);
 		const heroes = ctx.services.get('heroes');
@@ -121,6 +144,8 @@ export default definePlugin({
 		const shop = ctx.services.get('shop');
 		const stats = ctx.services.get('stats');
 		const timeline = ctx.services.get('timeline');
+		const mail = ctx.services.get('mail');
+		mail.nameKind('opaque-research.ended', 'Research projects ended');
 		const bonuses = new Map<string, OpaqueBonusDef>();
 		let proposers: Parameters<OpaqueResearchService['setProposers']>[0] | null = null;
 		let defaultGroups: OpaqueGroup[] | null = null;
@@ -261,6 +286,15 @@ export default definePlugin({
 					.prepare('SELECT * FROM opaque_research_projects WHERE player_id = ?')
 					.bind(playerId)
 					.all<ProjectRow>();
+				return results;
+			});
+		/** Final reports, newest first; one a project ending in this call is in it too. */
+		const reportsOf = (api: ReadApi, playerId: string) =>
+			api.memo(`opaque:reports:${playerId}`, async () => {
+				const { results } = await api.db
+					.prepare('SELECT * FROM opaque_research_reports WHERE player_id = ? ORDER BY ended_at DESC')
+					.bind(playerId)
+					.all<ReportRow>();
 				return results;
 			});
 		const heroRowsOf = (api: ReadApi, playerId: string) =>
@@ -434,15 +468,60 @@ export default definePlugin({
 					const h = mine.find((x) => x.id === p.hero_id);
 					const group = groupOf(p.target, g.count);
 					return {
+						id: p.id,
 						hero: p.hero_id,
 						heroName: h ? heroes.nameKey(h) : '',
 						tier: p.tier,
 						group,
 						startedAt: p.started_at,
 						endsAt: p.due_at,
+						application: p.application ? (JSON.parse(p.application) as OpaqueApplication) : null,
 					};
 				});
 				return out;
+			},
+		});
+		// The reports kept at the temple: asked for where the temple shows, changed only when a project ends or one is deleted.
+		ctx.views.add({
+			id: 'opaque-research.reports',
+			quiet: true,
+			stamp: async (api) => {
+				const due = (await projectsOf(api, api.playerId)).filter((p) => p.due_at <= api.now).length;
+				return `${await api.version(`player:${api.playerId}`)}|${due}`;
+			},
+			async compute(api): Promise<OpaqueReport[]> {
+				await syncEnds(api, api.playerId);
+				return (await reportsOf(api, api.playerId)).map((r) => ({
+					id: r.id,
+					hero: r.hero_id,
+					heroName: r.hero_name,
+					tier: r.tier,
+					target: r.target,
+					group: r.grp,
+					promise: !!r.promise,
+					rate: r.rate,
+					offset: r.offset,
+					points: r.points,
+					before: r.before,
+					after: r.after,
+					elsewhere: !!r.elsewhere,
+					exp: r.exp,
+					startedAt: r.started_at,
+					endedAt: r.ended_at,
+					application: r.application ? (JSON.parse(r.application) as OpaqueApplication) : null,
+				}));
+			},
+		});
+		ctx.commands.add<{ id: string }>({
+			type: 'opaque-research.deleteReport',
+			description: 'Delete a final report kept at the temple. Payload: { "id" }',
+			parse: shape({ id: fields.id() }),
+			async execute(api, { id }) {
+				const reports = await reportsOf(api, api.playerId);
+				const i = reports.findIndex((r) => r.id === id);
+				if (i < 0) throw fail('not_found', 'No such report', 404);
+				reports.splice(i, 1);
+				api.write(api.db.prepare('DELETE FROM opaque_research_reports WHERE id = ? AND player_id = ?').bind(id, api.playerId));
 			},
 		});
 		// Its own GM tab too: the groups and which dimensions (by code name) each holds.
@@ -500,11 +579,12 @@ export default definePlugin({
 					points: Math.round((range[0] + (range[1] - range[0]) * random()) * 100) / 100,
 					started_at: api.now,
 					due_at: api.now + app.seconds * 1000,
+					application: JSON.stringify(app),
 				};
 				api.write(
 					api.db
 						.prepare(
-							'INSERT INTO opaque_research_projects (id, player_id, hero_id, tier, target, offset, points, started_at, due_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+							'INSERT INTO opaque_research_projects (id, player_id, hero_id, tier, target, offset, points, started_at, due_at, application) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
 						)
 						.bind(
 							project.id,
@@ -516,6 +596,7 @@ export default definePlugin({
 							project.points,
 							project.started_at,
 							project.due_at,
+							project.application,
 						),
 				);
 				projects.push(project);
@@ -559,10 +640,12 @@ export default definePlugin({
 			for (const s of await settlements.mine(api, playerId)) await resources.settle(api, settlements.entity(s.id));
 			const values = await valuesOf(api, playerId);
 			const t = tune(api);
+			const count = groups.get(api).count;
+			const was = values.stored && values.steps.length === count ? values.steps : groupSteps(values.dims, count, t.thresholds);
 			const centre = wrapDim(p.target + p.offset);
 			const share = sprintShare(values.dims, centre, hero && proposers ? (await scores(api, hero)).sprint : 0, t);
 			values.dims = allocate(values.dims, centre, p.points, share, t.sprint.window);
-			values.steps = groupSteps(values.dims, groups.get(api).count, t.thresholds);
+			values.steps = groupSteps(values.dims, count, t.thresholds);
 			saveValues(api, playerId, values);
 			api.write(api.db.prepare('DELETE FROM opaque_research_projects WHERE id = ?').bind(p.id));
 			projects.splice(projects.indexOf(p), 1);
@@ -570,7 +653,90 @@ export default definePlugin({
 			const rec = records.get(p.hero_id) ?? { hero_id: p.hero_id, max_tier: p.tier, hosted: 0, rejected: null };
 			rec.hosted += 1;
 			saveHero(api, playerId, rec);
-			if (hero) await heroes.grantExp(api, hero.id, exp.get(api)[String(p.tier)] ?? 0);
+			const gained = hero ? (exp.get(api)[String(p.tier)] ?? 0) : 0;
+			if (hero) await heroes.grantExp(api, hero.id, gained);
+			// Its final report, kept at the temple, and a note in the mailbox (user 2026-11-30: "邮箱里放通知，双清观里放报告存档").
+			const group = groupOf(p.target, count);
+			const before = was[group] ?? 0;
+			const after = values.steps[group] ?? 0;
+			const elsewhere = values.steps.some((n, i) => i !== group && n > (was[i] ?? 0));
+			const heroName = hero ? heroes.nameKey(hero) : '';
+			const app = p.application ? (JSON.parse(p.application) as OpaqueApplication) : null;
+			const row: ReportRow = {
+				id: crypto.randomUUID(),
+				hero_id: p.hero_id,
+				hero_name: heroName,
+				tier: p.tier,
+				target: p.target,
+				grp: group,
+				promise: app?.promise ? 1 : 0,
+				rate: app?.rate ?? 0,
+				offset: p.offset,
+				points: p.points,
+				before,
+				after,
+				elsewhere: elsewhere ? 1 : 0,
+				exp: gained,
+				started_at: p.started_at,
+				ended_at: event.dueAt,
+				application: p.application,
+			};
+			const kept = await reportsOf(api, playerId);
+			kept.unshift(row);
+			kept.splice(KEEP_REPORTS);
+			api.write(
+				api.db
+					.prepare(
+						`INSERT INTO opaque_research_reports (id, player_id, hero_id, hero_name, tier, target, grp, promise, rate, offset, points, before, after, elsewhere, exp, started_at, ended_at, application)
+						 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					)
+					.bind(
+						row.id,
+						playerId,
+						row.hero_id,
+						row.hero_name,
+						row.tier,
+						row.target,
+						row.grp,
+						row.promise,
+						row.rate,
+						row.offset,
+						row.points,
+						row.before,
+						row.after,
+						row.elsewhere,
+						row.exp,
+						row.started_at,
+						row.ended_at,
+						row.application,
+					),
+			);
+			// The newest kept (a player who never deletes any does not pile them up).
+			api.write(
+				api.db
+					.prepare(
+						'DELETE FROM opaque_research_reports WHERE player_id = ? AND id NOT IN (SELECT id FROM opaque_research_reports WHERE player_id = ? ORDER BY ended_at DESC LIMIT ?)',
+					)
+					.bind(playerId, playerId, KEEP_REPORTS),
+			);
+			const name = { text: 'i18n.{0}', vars: { 0: keyText(heroName) } };
+			const tier = [text('Tier 1'), text('Tier 2'), text('Tier 3'), text('Tier 4')][p.tier - 1] ?? text('Tier 1');
+			mail.send(api, playerId, {
+				kind: 'opaque-research.ended',
+				at: event.dueAt,
+				title:
+					after > before
+						? text("{0}'s {1} has ended: a breakthrough{2}. The final report is kept where research is approved.", {
+								0: name,
+								1: tier,
+								2: elsewhere ? text(', and more besides') : '',
+							})
+						: text("{0}'s {1} has ended{2}. The final report is kept where research is approved.", {
+								0: name,
+								1: tier,
+								2: elsewhere ? text(': no breakthrough where it aimed, but something besides') : text(': no breakthrough'),
+							}),
+			});
 		});
 		// A hero hosting a project stays on its post (its bonuses too) until the project ends.
 		heroes.addDutyLock(

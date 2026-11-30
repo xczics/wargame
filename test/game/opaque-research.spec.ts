@@ -16,7 +16,7 @@ import {
 	sprintShare,
 	type Tuning,
 } from '../../src/plugins/opaque-research/logic';
-import type { OpaqueStatus, OpaqueTexts } from '../../src/shared/api';
+import type { OpaqueReport, OpaqueStatus, OpaqueTexts } from '../../src/shared/api';
 import { T0, db, player } from '../helpers';
 
 /** Places buildings in the capital at a level and gives it heroes posted at the institute (what tests need set up). */
@@ -223,6 +223,42 @@ describe('opaque research: projects', () => {
 		expect(end.applications).toMatchObject([{ hero: a.hero, tier: 1 }]);
 		const row = await db.prepare('SELECT hosted, max_tier FROM opaque_research_heroes WHERE hero_id = ?').bind(a.hero).first();
 		expect(row).toEqual({ hosted: 1, max_tier: 1 });
+	});
+
+	it('keeps the application approved; at the end a final report at the temple, a note in the mailbox; reports deleted (2026-11-30)', async () => {
+		const p = await ready();
+		await p.run(T0, 'test-opaque.scholar', { learning: 300, strategy: 300, exp: 0 }, true);
+		const a = (await status(p, T0)).applications[0];
+		await p.run(T0, 'opaque-research.approve', { hero: a.hero, season: a.season, version: a.version });
+		expect((await status(p, T0)).projects[0].application).toEqual(a);
+		const reports = async (t: number) => (await p.views(t, ['opaque-research.reports']))['opaque-research.reports'] as OpaqueReport[];
+		expect(await reports(T0)).toEqual([]);
+		const done = T0 + 3_600_000 + 1;
+		await p.run(done, 'resources.grant', { resource: 'stone', amount: 1 }, true); // ended and committed
+		const [r] = await reports(done);
+		const v = (await values(p.id))!;
+		const steps = groupSteps(v.dims, 8, [8, 3]);
+		expect(r).toMatchObject({
+			hero: a.hero,
+			tier: 1,
+			target: a.target,
+			group: a.group,
+			promise: a.promise,
+			rate: a.rate,
+			before: 0,
+			after: steps[a.group],
+		});
+		expect(r.elsewhere).toBe(steps.some((n, i) => i !== a.group && n > 0));
+		expect(r.endedAt).toBe(T0 + 3_600_000);
+		expect(r.application).toEqual(a);
+		const note = await db
+			.prepare("SELECT title FROM mail_messages WHERE player_id = ? AND kind = 'opaque-research.ended'")
+			.bind(p.id)
+			.first();
+		expect(note).not.toBeNull();
+		await p.run(done, 'opaque-research.deleteReport', { id: r.id });
+		expect(await reports(done)).toEqual([]);
+		expect(await code(p.run(done, 'opaque-research.deleteReport', { id: r.id }))).toBe('not_found');
 	});
 
 	it('approves as many at a time as the temple level, and refuses without coupons', async () => {

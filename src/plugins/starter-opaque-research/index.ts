@@ -301,7 +301,7 @@ export default definePlugin({
 			types: [TEMPLE],
 			widget: 'opaque-research.temple',
 			order: 10,
-			props: { view: 'opaque-research.status', texts: 'opaque-research.texts' },
+			props: { view: 'opaque-research.status', views: ['opaque-research.reports'], texts: 'opaque-research.texts' },
 		});
 		ui.block({
 			page: 'research',

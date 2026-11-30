@@ -579,6 +579,73 @@ try {
 		await scan(`entry ${i + 1}`);
 		await page.locator('main button.link', { hasText: '返回' }).first().click();
 	}
+	// The Shuangqing Temple (2026-11-30: "项目没有'结题报告'吗？"): a project approved (the GM makes tier-1 projects run 20
+	// seconds) shows a progress bar and, opened, the application it was approved on; once over, its final report is
+	// kept at the temple (opened: the application again) and deleted from there; a note in the mailbox.
+	try {
+		// Which entry is the temple's (found before the clock starts: walking the entries takes a while).
+		let at = -1;
+		await page.locator('nav.tabs button').first().click();
+		await page.waitForTimeout(500);
+		for (let i = 0, n = await open().count(); i < n && at < 0; i++) {
+			await open().nth(i).click();
+			await page.waitForTimeout(600);
+			if (await page.locator('main .temple').count()) at = i;
+			await page.locator('main button.link', { hasText: '返回' }).first().click();
+		}
+		const temple = async () => {
+			await page.reload();
+			await page.waitForTimeout(1500);
+			await page.locator('nav.tabs button').first().click();
+			await page.waitForTimeout(500);
+			await open().nth(at).click();
+			await page.waitForTimeout(1000);
+		};
+		const section = (title) => page.locator('main .temple h4', { hasText: title }).locator('xpath=following-sibling::ul[1]').locator('li');
+		await api('PUT', '/api/gm/config/starter-opaque-research.costs', { value: { 1: { seconds: 20 } } });
+		const app = (await api('GET', '/api/state?views=opaque-research.status')).views['opaque-research.status']?.applications?.[0];
+		if (at < 0) problems.push('temple: no entry shows it');
+		else if (!app) problems.push('temple: no application to approve');
+		else {
+			await api('POST', '/api/command', {
+				type: 'opaque-research.approve',
+				payload: { hero: app.hero, season: app.season, version: app.version },
+			});
+			const approvedAt = Date.now();
+			await temple();
+			const running = section('在研项目');
+			if (!(await running.count())) problems.push('temple: the project is not under way');
+			else {
+				await running.first().locator('button.head').click();
+				await page.waitForTimeout(300);
+				if (!(await running.first().filter({ hasText: '目标：' }).filter({ hasText: '研究背景' }).count()))
+					problems.push('temple: the project opened shows no application');
+				await scan('temple: a project under way');
+				await page.screenshot({ path: join(dir, 'temple-running.png') });
+			}
+			await page.locator('main button.link', { hasText: '返回' }).first().click();
+			await page.waitForTimeout(Math.max(0, approvedAt + 22_000 - Date.now()));
+			await temple();
+			const report = section('结题报告');
+			if (!(await report.count())) problems.push('temple: no final report after the project ended');
+			else {
+				await report.first().locator('button.head').click();
+				await page.waitForTimeout(300);
+				if (!(await report.first().filter({ hasText: '原始申请书' }).count())) problems.push('temple: the report shows no application');
+				await scan('temple: a final report');
+				await page.screenshot({ path: join(dir, 'temple-report.png') });
+				await report.first().locator('button', { hasText: '删除' }).click();
+				await page.waitForTimeout(1500);
+				if (await section('结题报告').count()) problems.push('temple: the report was not deleted');
+			}
+			const inbox = (await api('GET', '/api/state?views=mail.inbox')).views['mail.inbox'];
+			if (!JSON.stringify(inbox ?? {}).includes('opaque-research.ended')) problems.push('temple: no note in the mailbox');
+			await page.locator('main button.link', { hasText: '返回' }).first().click();
+		}
+		await api('DELETE', '/api/gm/config/starter-opaque-research.costs').catch(() => {});
+	} catch (e) {
+		problems.push(`temple: ${e.message.slice(0, 160)}`);
+	}
 	// Trade routes (1.7.0): the team picked on the outer city's trade post (hero cards, 2026-11-20), a team out on the
 	// Silk Road, a fight played back, the story of a place, and the trade post's trade.
 	// The trade post: in the outer city (the district board's cell that counts its slots, "n / m"), built in slot 1

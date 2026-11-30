@@ -1,7 +1,7 @@
 // Opaque research (docs/design/gameplay.md §14): the Shuangqing Temple's applications and projects (widget
 // "opaque-research.temple", placed by the server's layout in the temple's entry) and the bonuses on the research page
 // ("opaque-research.bonuses"). Applications' sentences are picked here from the static texts.
-import type { OpaqueStatus, ShopWallet } from '../../../src/shared/api';
+import type { OpaqueReport, OpaqueStatus, ShopWallet } from '../../../src/shared/api';
 import { defineClientPlugin } from '../../core/game';
 import Bonuses from './Bonuses.vue';
 import { parts as upkeepParts } from './bonuses';
@@ -52,6 +52,25 @@ export default defineClientPlugin({
 			'As many projects as the temple allows are under way.': '在研项目已达双清观的上限。',
 			'Under way': '在研项目',
 			'ends {at}': '{at} 结题',
+			'Aim: {code} ({bonus}), to break through': '目标：{code}（{bonus}），拟突破门槛',
+			'Aim: {code} ({bonus}), groundwork only': '目标：{code}（{bonus}），夯实基础，不承诺突破',
+			'Approved before applications were kept: nothing to show.': '这个项目批准时还不存档申请书，无从查看。',
+			'Final reports': '结题报告',
+			'ended {at}': '{at} 结题',
+			Breakthrough: '取得突破',
+			'No breakthrough': '未能突破',
+			'and more besides': '另有斩获',
+			'{bonus}: +{from}% → +{to}%': '{bonus}：+{from}% → +{to}%',
+			'{bonus}: no change (+{to}%)': '{bonus}：没有变化（+{to}%）',
+			'Promised a breakthrough · review rate {rate}': '承诺突破 · 函评成功率 {rate}',
+			'No breakthrough promised · review rate {rate}': '未承诺突破 · 函评成功率 {rate}',
+			'Landed {n} off its aim': '执行偏移 {n} 格',
+			'Landed on its aim': '执行未偏移',
+			'{points} research points · {hero} gained {exp} experience': '产出科研点数 {points} · {hero}获得经验 {exp}',
+			'Approved {from}, ended {to}': '{from} 批准，{to} 结题',
+			'The application': '原始申请书',
+			Delete: '删除',
+			'Deleting…': '删除中…',
 			'Opaque research': '不透明科技',
 			'Research projects are approved at the Shuangqing Temple in your capital.': '科研项目在首都的双清观批准。',
 			'No breakthroughs yet: projects approved at the Shuangqing Temple bring them.': '还没有突破：在双清观批准的科研项目会带来加成。',
@@ -88,6 +107,11 @@ export default defineClientPlugin({
 				.flatMap((x) => x.value?.applications ?? [])
 				.find((a) => a.hero === hero && a.season === season && a.version === version);
 			if (app?.yuanbao) game.patchView<ShopWallet>('shop.wallet', (w) => ({ ...w, balance: w.balance - app.yuanbao }));
+		});
+		// A report deleted: gone from the archive held here.
+		game.afterCommand('opaque-research.deleteReport', (_t, payload) => {
+			const { id } = payload as { id: string };
+			game.patchView<OpaqueReport[]>('opaque-research.reports', (list) => list.filter((r) => r.id !== id));
 		});
 		game.widget('opaque-research.temple', Temple);
 		game.widget('opaque-research.bonuses', Bonuses);

@@ -890,6 +890,8 @@ export interface ViewMap {
 	'puzzles.mine': PuzzleProgress[];
 	'puzzles.album': PuzzleAlbumEntry[];
 	'opaque-research.status': OpaqueStatus;
+	/** The final reports kept at the temple, newest first. */
+	'opaque-research.reports': OpaqueReport[];
 	'trade-routes.state': TradeRoutesState;
 	/** The last fight on a trade route, to play (null: none this time out). */
 	'trade-routes.battle': TradeBattleReport | null;
@@ -1635,12 +1637,42 @@ export interface OpaqueApplication {
 	seconds: number;
 }
 export interface OpaqueProject {
+	id: string;
 	hero: string;
 	heroName: string;
 	tier: number;
 	group: number;
 	startedAt: number;
 	endsAt: number;
+	/** The application as approved (to read again; user 2026-11-30: "在研项目点开也要能看见原始的申请书"); null: approved before it was kept. */
+	application: OpaqueApplication | null;
+}
+/**
+ * A project's final report (user 2026-11-30: "邮箱里放通知，双清观里放报告存档，玩家可以选择删除。只写另有斩获"): what it
+ * aimed at, how it went (the target's group a step or more up or not; elsewhere only whether anything else rose).
+ */
+export interface OpaqueReport {
+	id: string;
+	hero: string;
+	heroName: string;
+	tier: number;
+	/** The dimension aimed at and its group (the texts' code names and groups). */
+	target: number;
+	group: number;
+	promise: boolean;
+	rate: number;
+	/** Dimensions it landed off its target (either way). */
+	offset: number;
+	points: number;
+	/** The target group's steps before and after (its bonuses: steps x their percent a step). */
+	before: number;
+	after: number;
+	/** Some other group rose too ("另有斩获"; which one is not told). */
+	elsewhere: boolean;
+	exp: number;
+	startedAt: number;
+	endedAt: number;
+	application: OpaqueApplication | null;
 }
 export interface OpaqueStatus {
 	/** Highest tier the Shuangqing Temple allows (0: none built: nothing else is worked out). */
