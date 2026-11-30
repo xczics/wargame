@@ -5,13 +5,14 @@
 import { computed } from 'vue';
 import type { OpaqueApplication, OpaqueTexts } from '../../../src/shared/api';
 import { useGame } from '../../core/game';
-import { pick, placeholders, reviewer, SECTIONS } from './texts';
+import { groupAim, pick, placeholders, reviewer, SECTIONS } from './texts';
 
 const props = defineProps<{ application: OpaqueApplication; texts: OpaqueTexts }>();
 const game = useGame('opaque-research');
 const t = (key: string, vars?: Record<string, string | number>) => game.t(key, vars);
 const names = computed(() => placeholders(props.application, props.texts, t, game.t(`tier:${props.application.tier}`)));
 const fill = (key: string) => t(key, names.value);
+const aim = computed(() => groupAim(props.application.group, props.texts, t));
 const paragraphs = computed(() =>
 	SECTIONS.map((s) => ({ section: s, lines: pick(props.application, props.texts, s, s === 'method' ? 2 : 1).map(fill) })),
 );
@@ -21,12 +22,7 @@ const review = computed(() => pick(props.application, props.texts, 'review', 2).
 <template>
 	<div class="application">
 		<p class="aim">
-			<b>{{
-				game.t(application.promise ? 'Aim: {code} ({bonus}), to break through' : 'Aim: {code} ({bonus}), groundwork only', {
-					code: names.code,
-					bonus: names.bonus,
-				})
-			}}</b>
+			<b>{{ game.t(application.promise ? 'Aim: likely to {aim}' : 'Aim: groundwork to {aim}, no breakthrough promised', { aim }) }}</b>
 		</p>
 		<div v-for="p in paragraphs" :key="p.section">
 			<h4>{{ game.t(`section:${p.section}`) }}</h4>

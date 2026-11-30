@@ -2,7 +2,7 @@
  * Default opaque research content (docs/design/gameplay.md §14): the Shuangqing Temple in the capital (approves projects;
  * each level one more at a time, tiers unlocked at set levels), heroes posted at an institute write the applications,
  * the bonuses (each resource's production, troop upkeep, construction and training time), what each tier costs, and
- * the sentences applications and reviews are made of (data/texts.csv; dimensions named after hexagrams).
+ * the sentences applications and reviews are made of (data/texts.csv; dimensions named by a trigram and one of the four spirits, data/codes.csv).
  */
 import { csvNumber, csvRows, csvRules, definePlugin, fields, numberFields, PluginError, type ReadApi, shape } from '../../kernel';
 import type { OpaqueGroup } from '../../shared/api';
@@ -16,7 +16,7 @@ import rulesCsv from './data/rules.csv?raw';
 import bonusesCsv from './data/bonuses.csv?raw';
 import groupsCsv from './data/groups.csv?raw';
 import textsCsv from './data/texts.csv?raw';
-import hexagramsCsv from './data/hexagrams.csv?raw';
+import codesCsv from './data/codes.csv?raw';
 import i18nCsv from './data/i18n.csv?raw';
 
 const text = uiTexts('starter-opaque-research');
@@ -29,21 +29,19 @@ const RULES = csvRules(rulesCsv) as {
 const TEMPLE = 'shuangqing-temple';
 const LEVEL_STAT = 'starter-opaque-research.level';
 const TIERS = ['1', '2', '3', '4'];
-const POSITIONS = [
-	['I', '初'],
-	['II', '二'],
-	['III', '三'],
-	['IV', '四'],
-];
 const quote = (s: string) => `"${s.replaceAll('"', '""')}"`;
 const SENTENCES = csvRows(textsCsv);
 // Sentences and code names as this plugin's keys ("s:bg1", "code:0" ...), built once from their own files.
-const HEXAGRAMS = csvRows(hexagramsCsv);
+const CODES = csvRows(codesCsv);
+const TRIGRAMS = CODES.filter((r) => r.part === 'trigram');
+const SPIRITS = CODES.filter((r) => r.part === 'spirit');
+/** Dimensions one code name covers: 256 / (trigrams x spirits), 8 by default. */
+const PER_CODE = Math.max(1, Math.floor(256 / (TRIGRAMS.length * SPIRITS.length)));
 const GENERATED = [
 	'key,en,zh-CN',
 	...SENTENCES.map((r) => [`s:${r.id}`, r.en, r['zh-CN']].map(quote).join(',')),
-	...HEXAGRAMS.flatMap((h, i) =>
-		POSITIONS.map(([en, zh], p) => [`code:${i * 4 + p}`, `${h.en} ${en}`, `${h['zh-CN']}·${zh}`].map(quote).join(',')),
+	...TRIGRAMS.flatMap((g, i) =>
+		SPIRITS.map((sp, k) => [`code:${i * SPIRITS.length + k}`, `${g.en} ${sp.en}`, `${g['zh-CN']}·${sp['zh-CN']}`].map(quote).join(',')),
 	),
 ].join('\n');
 const tags = (when: string) =>
@@ -303,11 +301,20 @@ export default definePlugin({
 			order: 10,
 			props: { view: 'opaque-research.status', views: ['opaque-research.reports'], texts: 'opaque-research.texts' },
 		});
+		// The research page: the projects under way under the research queue, like it; what they won above the tree
+		// (user 2026-11-30: "这里只放进度条，跟上面保持一致"; "效果再科技页另找地方放").
 		ui.block({
 			page: 'research',
 			column: 'left',
-			widget: 'opaque-research.bonuses',
+			widget: 'opaque-research.projects',
 			order: 30,
+			props: { view: 'opaque-research.status' },
+		});
+		ui.block({
+			page: 'research',
+			column: 'right',
+			widget: 'opaque-research.bonuses',
+			order: -10,
 			props: { view: 'opaque-research.status', texts: 'opaque-research.texts' },
 		});
 
@@ -320,7 +327,11 @@ export default definePlugin({
 				weight: Number(r.weight) || 1,
 				text: `${ctx.pluginId}.s:${r.id}`,
 			})),
-			codes: Array.from({ length: HEXAGRAMS.length * 4 }, (_, i) => `${ctx.pluginId}.code:${i}`),
+			// Eight dimensions in a row share a name ("不要分那么细").
+			codes: Array.from(
+				{ length: 256 },
+				(_, i) => `${ctx.pluginId}.code:${Math.min(Math.floor(i / PER_CODE), TRIGRAMS.length * SPIRITS.length - 1)}`,
+			),
 			reviewers: ['Reviewer A', 'Reviewer B', 'Reviewer C'].map((k) => `${ctx.pluginId}.${k}`),
 		});
 	},

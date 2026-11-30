@@ -14,6 +14,17 @@ export const groupName = (group: number, texts: OpaqueTexts, t: Translate) =>
 		.map((b) => t(b.name))
 		.join(t(', '));
 
+/**
+ * What a group's bonuses do, as an aim ("lower Army upkeep, raise Stone production"): never with the dimension's code
+ * name (user 2026-11-30: "你这不一下把小过·四跟效果直接暴露了吗？目标，应该只写'有望降低军队维持费'").
+ */
+export const groupAim = (group: number, texts: OpaqueTexts, t: Translate) =>
+	(texts.groups[group] ?? [])
+		.map((p) => texts.bonuses[p.bonus])
+		.filter(Boolean)
+		.map((b) => t(b.direction === 'decrease' ? 'lower {bonus}' : 'raise {bonus}', { bonus: t(b.name) }))
+		.join(t(', '));
+
 /** The names a sentence may use: the dimension's code name, its group's bonus, the hero and its best attribute... */
 export function placeholders(a: OpaqueApplication, texts: OpaqueTexts, t: Translate, tierName: string) {
 	return {

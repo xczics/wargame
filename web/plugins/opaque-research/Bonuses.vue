@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Opaque research on the research page: what each group gives now (its bonuses, each its percent a step x the
+// Opaque research's bonuses on the research page, a block of their own above the tree (the projects under way are
+// under the research queue: Projects.vue; user 2026-11-30: "效果再科技页另找地方放"): what each group gives now (its bonuses, each its percent a step x the
 // thresholds the group has passed); the hidden values stay hidden. The layout comes from the static texts (the GM's
 // rule), the thresholds passed from the player's view.
 import { computed } from 'vue';
@@ -26,16 +27,9 @@ const rows = computed(() => {
 </script>
 
 <template>
-	<section class="card">
-		<h3><Icon icon="taiji" /> {{ game.t('Opaque research') }}</h3>
-		<p v-if="!rows.length" class="muted">
-			{{
-				status?.unlocked
-					? game.t('No breakthroughs yet: projects approved at the Shuangqing Temple bring them.')
-					: game.t('Research projects are approved at the Shuangqing Temple in your capital.')
-			}}
-		</p>
-		<table v-else>
+	<section v-if="rows.length" class="card">
+		<h3><Icon icon="taiji" /> {{ game.t('Opaque research bonuses') }}</h3>
+		<table>
 			<tbody>
 				<tr v-for="r in rows" :key="r.bonus">
 					<td>{{ r.name }}</td>

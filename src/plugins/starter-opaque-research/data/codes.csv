@@ -1,0 +1,16 @@
+# Code names of the 256 hidden dimensions (user 2026-11-30: "一点不道家呀"; "那就不要分那么细，用八卦×四灵即可"): a trigram
+# (in the Earlier Heaven order, round the ring) x one of the four spirits, each name for 8 dimensions in a row
+# (乾·青龙 is 1-8, 乾·朱雀 9-16 ...). part: trigram or spirit, in order.
+part,en,zh-CN
+trigram,Qian,乾
+trigram,Dui,兑
+trigram,Li,离
+trigram,Zhen,震
+trigram,Xun,巽
+trigram,Kan,坎
+trigram,Gen,艮
+trigram,Kun,坤
+spirit,Azure Dragon,青龙
+spirit,Vermilion Bird,朱雀
+spirit,White Tiger,白虎
+spirit,Black Tortoise,玄武

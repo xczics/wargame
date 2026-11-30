@@ -8,6 +8,7 @@ import { parts as upkeepParts } from './bonuses';
 import { parts } from './effects';
 import GmGroups from './GmGroups.vue';
 import GmOpaque from './GmOpaque.vue';
+import Projects from './Projects.vue';
 import Temple from './Temple.vue';
 
 export default defineClientPlugin({
@@ -52,8 +53,10 @@ export default defineClientPlugin({
 			'As many projects as the temple allows are under way.': '在研项目已达双清观的上限。',
 			'Under way': '在研项目',
 			'ends {at}': '{at} 结题',
-			'Aim: {code} ({bonus}), to break through': '目标：{code}（{bonus}），拟突破门槛',
-			'Aim: {code} ({bonus}), groundwork only': '目标：{code}（{bonus}），夯实基础，不承诺突破',
+			'Aim: likely to {aim}': '目标：有望{aim}',
+			'Aim: groundwork to {aim}, no breakthrough promised': '目标：为{aim}夯实基础，不承诺突破',
+			'lower {bonus}': '降低{bonus}',
+			'raise {bonus}': '提升{bonus}',
 			'Approved before applications were kept: nothing to show.': '这个项目批准时还不存档申请书，无从查看。',
 			'Final reports': '结题报告',
 			'ended {at}': '{at} 结题',
@@ -72,8 +75,9 @@ export default defineClientPlugin({
 			Delete: '删除',
 			'Deleting…': '删除中…',
 			'Opaque research': '不透明科技',
+			'Opaque research bonuses': '不透明科技加成',
+			'No projects under way: approve one at the Shuangqing Temple.': '没有在研项目：在双清观批准申请书后开始。',
 			'Research projects are approved at the Shuangqing Temple in your capital.': '科研项目在首都的双清观批准。',
-			'No breakthroughs yet: projects approved at the Shuangqing Temple bring them.': '还没有突破：在双清观批准的科研项目会带来加成。',
 			', ': '、',
 			'The 256 hidden dimensions, in groups round the ring; each group gives what is set for it.':
 				'256 个隐藏维度沿环分段，每段给它设定的加成。',
@@ -115,6 +119,7 @@ export default defineClientPlugin({
 		});
 		game.widget('opaque-research.temple', Temple);
 		game.widget('opaque-research.bonuses', Bonuses);
+		game.widget('opaque-research.projects', Projects);
 		// The GM's ring editor for the groups rule (the rules page shows it for the GM only).
 		if (game.use('auth').user.gm) {
 			game.widget('opaque-research.gm-groups', GmGroups);

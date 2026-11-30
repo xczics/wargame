@@ -58,7 +58,8 @@ const mapping = computed(() => {
 			from: dims[0] + 1,
 			to: dims[dims.length - 1] + 1,
 			gives: parts.map((p) => `${t?.bonuses[p.bonus] ? game.t(t.bonuses[p.bonus].name) : p.bonus} ${p.step}%`).join(game.t(', ')),
-			codes: dims.map((d) => (t?.codes[d] ? game.t(t.codes[d]) : String(d + 1))).join(game.t(', ')),
+			// Several dimensions in a row share a code name: each once.
+			codes: [...new Set(dims.map((d) => (t?.codes[d] ? game.t(t.codes[d]) : String(d + 1))))].join(game.t(', ')),
 		};
 	});
 });

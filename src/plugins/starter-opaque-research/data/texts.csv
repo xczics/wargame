@@ -7,16 +7,16 @@
 # Placeholders the client fills: {code} (the dimension's code name), {bonus} (its group's bonus), {attr} (the hero's
 # best attribute), {tier} (the tier's name), {rate} (the review's rate), {hero} (the hero).
 id,section,when,weight,en,zh-CN
-bg1,background,,3,"Your servant humbly observes that {bonus} bears on the very sinews of the realm, and the study of {code} cannot be delayed.","臣伏以{bonus}关乎社稷根本，{code}之学，刻不容缓。"
+bg1,background,,3,"Your servant humbly observes that {bonus} bears on the very sinews of the realm; its study cannot be delayed.","臣伏以{bonus}关乎社稷根本，此学刻不容缓。"
 bg2,background,,2,"Scholars at home and abroad have long pondered {code}, yet a systematic framework is still wanting.","{code}一端，海内外学者久有论述，然系统之框架尚付阙如。"
 bg3,background,progress:near,2,"Prior labours on {code} have ripened; one more push and the bottleneck shall break.","前人于{code}积累已厚，再进一步，瓶颈可破。"
 bg4,background,progress:far,2,"{code} lies fallow and little tilled; precisely therefore it is a frontier of the discipline.","{code}一域，荒而少耕，正是学科前沿。"
 bg5,background,lead:behind,2,"{code} lags behind its neighbours: a weak plank in the barrel, it must be mended first.","{code}较诸邻域尚显薄弱，木桶短板，亟需补齐。"
 bg6,background,lead:ahead,1,"{code} already leads its neighbours; to press the advantage is a matter of national strategy.","{code}已领先诸邻，乘胜追击，实为国家战略之需。"
-ct1,content,,3,"Your servant proposes to construct a multi-scale theoretical framework of {code}, so as to raise {bonus}.","臣拟构建{code}之多尺度理论框架，以期提升{bonus}。"
-ct2,content,promise:yes,3,"This project shall break through the key threshold of {code} within its term, taking {bonus} a step further; the expected outcome is clear.","本项目拟于结题之前突破{code}之关键门槛，使{bonus}更进一阶，预期成果明确。"
-ct3,content,promise:no,3,"This project shall lay the foundations of {code} for the sake of {bonus}, mending what is weak rather than chasing quick returns.","本项目意在夯实{code}之基础，为{bonus}长远计，补短板而不求速效。"
-ct4,content,,2,"Three scientific questions are to be answered, of which the mechanism of {code}, which bears on {bonus}, is the crux.","拟解决三个关键科学问题，其中{code}之机理关乎{bonus}，为重中之重。"
+ct1,content,,3,"Your servant proposes to construct a multi-scale theoretical framework of {code}, in hope of a breakthrough.","臣拟构建{code}之多尺度理论框架，以期有所突破。"
+ct2,content,promise:yes,3,"This project shall break through the key threshold of {code} within its term; the expected outcome is clear.","本项目拟于结题之前突破{code}之关键门槛，预期成果明确。"
+ct3,content,promise:no,3,"This project shall lay the foundations of {code}, mending what is weak rather than chasing quick returns.","本项目意在夯实{code}之基础，补短板而不求速效。"
+ct4,content,,2,"Three scientific questions are to be answered, of which the mechanism of {code} is the crux.","拟解决三个关键科学问题，其中{code}之机理为重中之重。"
 ct5,content,tier:4,2,"As a major project, it shall marshal the strength of many disciplines and bring forth landmark results.","此为重大项目，当集众学科之力，出标志性成果。"
 mt1,method,,3,"The method combines theory, field survey and numerical simulation, verified against each other.","研究方法以理论推演、实地踏勘与数值模拟三者相结合，互为印证。"
 mt2,method,attr:learning,3,"Drawing on {hero}'s deep learning, the classics and records shall be collated and mined at scale.","依托{hero}深厚之学识，广搜典籍，作大规模之整理与挖掘。"

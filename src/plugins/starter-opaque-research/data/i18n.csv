@@ -1,5 +1,5 @@
 # Translations of this plugin's content and messages (i18n: key = this plugin's own id for the text (sent as "<pluginId>.<key>"), en = the English, then a column per locale).
-# Sentences (texts.csv) and code names (hexagrams.csv) are registered from their own files.
+# Sentences (texts.csv) and code names (codes.csv) are registered from their own files.
 key,en,zh-CN
 "plugin:starter-opaque-research","Opaque research content: the Shuangqing Temple, the bonuses, costs and application texts","不透明科技内容：双清观、加成项、花费与申请书文字"
 "Shuangqing Temple","Shuangqing Temple","双清观"
