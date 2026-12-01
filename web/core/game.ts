@@ -497,10 +497,13 @@ export async function bootGame(
 	const storeKey = (view: string, p: Record<string, string>) => `${view}|${paramsKey(p)}`;
 	/**
 	 * A view's data under these parameters: exactly so, else the latest fetched with these among others (a sync's
-	 * settlement and hero hold for a question about the settlement alone).
+	 * settlement and hero hold for a question about the settlement alone); asked with none (`{}`), the latest of all.
 	 */
 	const find = (view: string, p?: Record<string, string>) => {
-		const exact = store.get(storeKey(view, p ?? params));
+		// Asked with no parameters at all (the player's data whatever page fetched it, e.g. the assistant's): the newest
+		// copy, not one filed under none long ago; what the server settled by the clock (an adventure ended) reaches only
+		// the copy a page synced (user 2026-12-01: "英雄明明还没有派出去秘境冒险啊？……前端的数据又是最新的").
+		const exact = p && Object.keys(p).length === 0 ? undefined : store.get(storeKey(view, p ?? params));
 		if (exact || !p) return exact;
 		let best: { value: unknown; at: number } | undefined;
 		for (const [k, v] of entriesOf(view)) {
